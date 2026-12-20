@@ -179,7 +179,16 @@ interface PaymentAmount {
                 <td>{{ job.reportingPeriod }}</td>
                 <td>{{ job.assignedEmployee }}</td>
                 <td>{{ job.dueDate | date: 'yyyy-MM-dd' }}</td>
-                <td><span class="badge">{{ statusLabel(job.status) }}</span></td>
+                <td>
+                  <select class="select select--small" [value]="job.status"
+                    [disabled]="updating === job.id"
+                    (change)="changeStatus(job, $event)"
+                    [attr.aria-label]="'Status for ' + job.jobName">
+                    @for (option of statuses; track option) {
+                      <option [value]="option">{{ statusLabel(option) }}</option>
+                    }
+                  </select>
+                </td>
                 <td>{{ job.nextUpdateDate | date: 'yyyy-MM-dd' }}</td>
               </tr>
             }
@@ -256,6 +265,39 @@ export class JobsComponent implements OnInit {
         error: (err: HttpErrorResponse) => {
           this.creating = false;
           this.error = `Could not create the job (${err.status ?? 'network error'}).`;
+        },
+      });
+  }
+
+  updating: string | null = null;
+
+  /**
+   * Moves a job to a new status. The backend refuses backwards moves (and the
+   * job must not leave the allowed forward path), so we surface the server's
+   * message rather than silently failing.
+   */
+  changeStatus(job: Job, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const next = select.value as Job['status'];
+    if (next === job.status) return;
+
+    this.updating = job.id;
+    this.error = '';
+    this.api
+      .patchJob(job.id, { status: next })
+      .subscribe({
+        next: (updated) => {
+          this.updating = null;
+          this.jobs = this.jobs.map((j) => (j.id === updated.id ? updated : j));
+        },
+        error: (err: HttpErrorResponse) => {
+          this.updating = null;
+          // Roll the select back so the UI does not claim a change the server refused.
+          const index = this.jobs.findIndex((j) => j.id === job.id);
+          if (index >= 0) this.jobs[index] = job;
+          select.value = job.status;
+          const serverMessage = err.error?.error?.message ?? '';
+          this.error = `Could not update ${job.jobName}: ${serverMessage || err.status || 'network error'}`;
         },
       });
   }

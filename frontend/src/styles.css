@@ -349,6 +349,13 @@ a:hover {
   border-color: var(--accent);
 }
 
+.select--small {
+  padding: 3px 8px;
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+  max-width: 12rem;
+}
+
 .field-row {
   display: flex;
   gap: var(--space-4);
