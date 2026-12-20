@@ -88,6 +88,20 @@ import { ApiService } from '../core/api.service';
             </tfoot>
           </table>
 
+          <div class="row" style="margin-top: var(--space-3)">
+            <button class="btn btn--secondary btn--small" type="button" (click)="downloadPdf(invoice)" [disabled]="downloading === invoice.id">
+              {{ downloading === invoice.id ? 'Preparing…' : 'Download PDF' }}
+            </button>
+            @if (invoice.status === 'draft' || invoice.status === 'issued' || invoice.status === 'partially_paid' || invoice.status === 'paid') {
+              <a class="btn btn--ghost btn--small" routerLink="/summary">
+                Client summary
+              </a>
+            }
+          </div>
+          @if (pdfError) {
+            <p class="error-banner" role="alert" style="margin-top: var(--space-3)">{{ pdfError }}</p>
+          }
+
           @if (invoice.payments.length) {
             <p class="card__meta" style="margin-top: var(--space-4); margin-bottom: 0">
               Payments:
@@ -110,6 +124,30 @@ export class InvoiceListComponent implements OnInit {
   invoices: Invoice[] = [];
   loading = true;
   error = '';
+  downloading: string | null = null;
+  pdfError = '';
+
+  downloadPdf(invoice: Invoice): void {
+    this.downloading = invoice.id;
+    this.pdfError = '';
+    this.api.invoicePdf(invoice.id).subscribe({
+      next: (blob) => {
+        this.downloading = null;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `invoice-${invoice.number}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.downloading = null;
+        this.pdfError = `Could not prepare the PDF for ${invoice.number} (${err.status ?? 'network error'}).`;
+      },
+    });
+  }
 
   ngOnInit(): void {
     this.api.invoices().subscribe({

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
@@ -71,6 +71,16 @@ export class ApiService {
 
   allocation(id: string): Observable<Allocation> {
     return this.http.get<Allocation>(`${this.base}/invoices/${id}/allocation`);
+  }
+
+  invoicesForClient(clientId: string, taxYear?: number): Observable<Invoice[]> {
+    const params = new HttpParams().set('clientId', clientId);
+    const year = taxYear === undefined ? '' : `&taxYear=${taxYear}`;
+    return this.http.get<Invoice[]>(`${this.base}/invoices${params}${year}`);
+  }
+
+  invoicePdf(id: string): Observable<Blob> {
+    return this.http.get(`${this.base}/invoices/${id}/pdf`, { responseType: 'blob' });
   }
 
   invoices(): Observable<Invoice[]> {

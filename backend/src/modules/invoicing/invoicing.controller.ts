@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -10,6 +11,7 @@ import {
 } from 'class-validator';
 import { InvoiceDraftLine } from '../../domain/invoice';
 import { StoreService } from '../../common/store';
+import { InvoicePdfService } from './invoice-pdf.service';
 import { InvoicingService } from './invoicing.service';
 
 export class DraftLineDto {
@@ -63,6 +65,7 @@ export class PaymentDto {
 export class InvoicingController {
   constructor(
     private readonly invoicing: InvoicingService,
+    private readonly pdfService: InvoicePdfService,
     private readonly store: StoreService,
   ) {}
 
@@ -98,13 +101,42 @@ export class InvoicingController {
   }
 
   @Get()
-  list() {
-    return this.store.invoices;
+  list(
+    @Query('clientId') clientId?: string,
+    @Query('taxYear') taxYear?: string,
+  ) {
+    let invoices = this.store.invoices;
+    if (clientId) {
+      invoices = invoices.filter((i) => i.billToClientId === clientId);
+    }
+    if (taxYear) {
+      const year = Number(taxYear);
+      if (!Number.isInteger(year)) {
+        throw new BadRequestException('taxYear must be an integer');
+      }
+      invoices = invoices.filter((i) =>
+        i.lines.some((l) => l.taxYear === year),
+      );
+    }
+    return invoices;
   }
 
   @Get('catalog/services')
   catalogServices() {
     return this.store.services;
+  }
+
+  @Get(':id/pdf')
+  async pdf(@Param('id') id: string, @Res() res: Response) {
+    const invoice = this.invoicing.get(id);
+    // Drafts cannot be issued yet, so they are still printable.
+    const buffer = await this.pdfService.render(invoice, invoice.status === 'draft');
+    const filename = `invoice-${invoice.number}.pdf`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', buffer.length);
+    res.status(200).send(buffer);
   }
 }
 

@@ -283,6 +283,24 @@ a:hover {
   background: var(--surface-alt);
 }
 
+.btn--small {
+  padding: 0.3rem 0.65rem;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-sm);
+}
+
+.btn--ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--text-muted);
+}
+
 .btn--ghost {
   background: transparent;
   color: var(--text-muted);
@@ -439,4 +457,21 @@ a:hover {
   .main {
     padding: var(--space-5) var(--space-4);
   }
+}
+
+@media print {
+  /* Print only the summary content, with a clean page and no chrome. */
+  @page { size: letter; margin: 18mm; }
+
+  html, body { background: #fff; }
+  .sidebar, .topbar, .page-actions, button, .row:has(button) { display: none !important; }
+  .card {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .page-title { font-size: 18pt; }
+  .table { font-size: 9pt; }
+  .table--num, td, th { page-break-inside: avoid; }
+  a { text-decoration: none; color: inherit; }
 }

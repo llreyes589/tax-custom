@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { TaxSummary } from '../models';
+import { Invoice, TaxSummary } from '../models';
 import { ApiService } from '../core/api.service';
 
 @Component({
@@ -145,6 +145,38 @@ import { ApiService } from '../core/api.service';
           </div>
         }
 
+        @if (invoices.length) {
+          <h3 style="margin-top: var(--space-5)">Invoice built from this return</h3>
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Invoice</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="table--num">Total</th>
+                <th scope="col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (inv of invoices; track inv.id) {
+                <tr>
+                  <td>{{ inv.number }}</td>
+                  <td><span class="badge">{{ inv.status }}</span></td>
+                  <td class="table--num">{{ inv.total | currency: 'CAD' : 'symbol' : '1.2-2' }}</td>
+                  <td class="row" style="justify-content: flex-end">
+                    <button class="btn btn--secondary btn--small" type="button"
+                      [disabled]="downloading === inv.id" (click)="downloadPdf(inv)">
+                      {{ downloading === inv.id ? 'Preparing…' : 'Download PDF' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (pdfError) {
+            <p class="error-banner" role="alert" style="margin-top: var(--space-3)">{{ pdfError }}</p>
+          }
+        }
+
         <div class="row" style="margin-top: var(--space-5)">
           <button class="btn" type="button" (click)="print()">Print PDF</button>
           <button class="btn btn--secondary" type="button" (click)="send()">Send for client review</button>
@@ -161,12 +193,46 @@ export class SummaryComponent implements OnInit {
 
   summary: TaxSummary | null = null;
   error = '';
+  /** The invoice for this client/year, so the summary can show what was built. */
+  invoices: Invoice[] = [];
+  downloading: string | null = null;
+  pdfError = '';
 
   ngOnInit(): void {
     this.api.summary('C001', 2026).subscribe({
       next: (data) => (this.summary = data),
       error: (err: HttpErrorResponse) => {
         this.error = `Could not load the summary (${err.status ?? 'network error'}).`;
+      },
+    });
+
+    // Show the invoice built for this client/year next to the summary, so the
+    // return and the price for it are visible in one screen.
+    this.api.invoicesForClient('C001', 2026).subscribe({
+      next: (invoices) => (this.invoices = invoices),
+      error: () => (this.invoices = []),
+    });
+  }
+
+
+  downloadPdf(invoice: Invoice): void {
+    this.downloading = invoice.id;
+    this.pdfError = '';
+    this.api.invoicePdf(invoice.id).subscribe({
+      next: (blob) => {
+        this.downloading = null;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `invoice-${invoice.number}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.downloading = null;
+        this.pdfError = `Could not prepare the PDF for ${invoice.number} (${err.status ?? 'network error'}).`;
       },
     });
   }
