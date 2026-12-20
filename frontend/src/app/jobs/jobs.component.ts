@@ -73,11 +73,11 @@ interface PaymentAmount {
         </div>
       </div>
       <div class="row" style="margin-top: var(--space-4)">
-        <button class="btn" type="submit" [disabled]="form.invalid || creating">{{ creating ? 'Creating…' : 'Create job' }}</button>
+        <button class="btn" type="submit" [disabled]="creating">{{ creating ? 'Creating…' : 'Create job' }}</button>
       </div>
     </form>
 
-    <div class="card" style="margin-top: var(--space-5)">
+    <form [formGroup]="paymentForm" class="card" style="margin-top: var(--space-5)">
       <h2 class="card__title">Combined-payment allocation</h2>
       <p class="card__meta">
         Example 3: one payor covers several clients and years. Pick an issued invoice and a payment amount to see how
@@ -152,7 +152,7 @@ interface PaymentAmount {
           Allocations follow the invoice order; a partial payment fills earlier client-years first.
         </p>
       }
-    </div>
+    </form>
 
     <div class="card" style="margin-top: var(--space-5)">
       <h2 class="card__title">Jobs</h2>
@@ -209,6 +209,12 @@ export class JobsComponent implements OnInit {
     dueDate: [''],
     assignedEmployee: [''],
     serviceType: ['personal_tax'],
+  });
+
+  // Payment controls live in a separate form: sharing one form means the
+  // $0 default in the payment section would invalidate the job form and keep
+  // the create button disabled forever.
+  readonly paymentForm = this.fb.group({
     payAmount: [0, [Validators.required, Validators.min(0.01)]],
   });
 
@@ -224,7 +230,11 @@ export class JobsComponent implements OnInit {
   }
 
   create(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.error = 'Please complete the required fields marked below.';
+      return;
+    }
     const values = this.form.getRawValue() as NewJob;
     this.creating = true;
     this.api
@@ -240,7 +250,8 @@ export class JobsComponent implements OnInit {
         next: (job) => {
           this.creating = false;
           this.jobs = [job, ...this.jobs];
-          this.form.reset({ payAmount: 0 });
+          this.form.reset();
+          this.paymentForm.reset({ payAmount: 0 });
         },
         error: (err: HttpErrorResponse) => {
           this.creating = false;
@@ -251,7 +262,7 @@ export class JobsComponent implements OnInit {
 
   recordPayment(): void {
     const invoiceId = this.invoiceControl.value;
-    const amount = Number(this.form.controls.payAmount.value);
+    const amount = Number(this.paymentForm.controls.payAmount.value);
     if (!invoiceId || !amount) return;
     this.applying = true;
     this.api
