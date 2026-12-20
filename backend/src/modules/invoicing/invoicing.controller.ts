@@ -103,7 +103,18 @@ export class InvoicingController {
   }
 
   @Get('catalog/services')
-  services() {
+  catalogServices() {
+    return this.store.services;
+  }
+}
+
+// Service catalogue is a top-level concern, not an invoice concern.
+@Controller('services')
+export class ServicesController {
+  constructor(private readonly store: StoreService) {}
+
+  @Get()
+  list() {
     return this.store.services;
   }
 }

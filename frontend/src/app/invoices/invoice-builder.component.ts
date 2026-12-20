@@ -172,7 +172,13 @@ export class InvoiceBuilderComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.api.services().subscribe((services) => (this.services = services));
+    this.api.services().subscribe({
+      next: (services) => (this.services = services),
+      error: (err: HttpErrorResponse) => {
+        this.services = [];
+        this.error = `Could not load the service catalogue (${err.status ?? 'network error'}).`;
+      },
+    });
   }
 
   makeLine(): FormGroup<{ clientId: FormControl<string>; taxYear: FormControl<number>; serviceKey: FormControl<string> }> {

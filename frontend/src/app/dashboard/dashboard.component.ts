@@ -172,7 +172,10 @@ export class DashboardComponent implements OnInit {
       },
     });
     this.api.jobs().subscribe((jobs) => (this.jobs = jobs));
-    this.api.services().subscribe((services) => (this.services = services));
+    this.api.services().subscribe({
+      next: (services) => (this.services = services),
+      error: () => (this.services = []),
+    });
   }
 
   get splitLines() {
