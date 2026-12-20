@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: rgb-prototype
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    dockerfilePath: ./Dockerfile

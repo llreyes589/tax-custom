@@ -25,6 +25,23 @@ no second origin to configure. For local development without Docker, run the bac
 `cd backend && npm run start:dev` and the frontend with `cd frontend && npm start` (dev
 server proxies `/api` to `http://localhost:3000` — see `proxy.conf.json`).
 
+## Deploy to Render
+
+The repository includes a root `Dockerfile` and `render.yaml` for one Render web
+service. The Docker image builds the Angular client, bundles it into the NestJS
+application, and serves the client and API from the same origin. This is needed
+because Render does not use this repository's local Docker Compose proxy.
+
+1. Push these files to a GitHub or GitLab repository.
+2. In Render, choose **New > Blueprint** and select that repository.
+3. Review the `rgb-prototype` service Render detects from `render.yaml`, then
+   deploy it.
+4. Open the generated URL. Render checks `/api/health` during rollout.
+
+No `PORT` variable is required: Render supplies it and the Nest server reads it.
+This prototype uses in-memory data, so all invoices and jobs reset whenever the
+service restarts or a new version deploys.
+
 ## Prototyping notes
 
 - Data is in-memory (a single `StoreService`) and resets on restart. Swap it for PostgreSQL
